@@ -1,10 +1,11 @@
+import 'package:dio/dio.dart';
+
+import '../../../core/task_failure.dart';
 import '../domain/task.dart';
 import 'local_task_repository.dart';
 import 'task_api_service.dart';
 import 'task_repository.dart';
 
-/// Une las tareas propias con las de la API.
-/// Las tareas de la API llevan el id desplazado en [remoteIdOffset].
 class CombinedTaskRepository implements TaskRepository {
   CombinedTaskRepository(this._local, this._apiService);
 
@@ -30,13 +31,28 @@ class CombinedTaskRepository implements TaskRepository {
   @override
   Future<List<Task>> getTasks() async {
     final localTasks = await _local.getTasks();
-    final remoteTasks = await _apiService.getTasks();
-    final shiftedRemote = remoteTasks.map(
-      (task) => _withId(task, task.id + remoteIdOffset),
-    );
 
-    _tasks = [...localTasks, ...shiftedRemote];
-    return List.unmodifiable(_tasks);
+    try {
+      final remoteTasks = await _apiService.getTasks();
+      final shiftedRemote = remoteTasks.map(
+        (task) => _withId(task, task.id + remoteIdOffset),
+      );
+      _tasks = [...localTasks, ...shiftedRemote];
+      return List.unmodifiable(_tasks);
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        throw const TaskFailure('El servidor tardó demasiado.');
+      }
+      if (error.response?.statusCode != null) {
+        throw TaskFailure(
+          'La API respondió con HTTP ${error.response!.statusCode}.',
+        );
+      }
+      throw const TaskFailure('Revisa tu conexión a internet.');
+    } on FormatException {
+      throw const TaskFailure('La API devolvió datos inesperados.');
+    }
   }
 
   @override
@@ -53,9 +69,7 @@ class CombinedTaskRepository implements TaskRepository {
     String description,
     String priority,
   ) async {
-    // POST simulado: la API responde 201 pero no guarda la tarea.
     await _apiService.createTask(title);
-    // La tarea se conserva en el repositorio local mientras la app esté abierta.
     final task = await _local.createTask(title, description, priority);
     _tasks = [task, ..._tasks];
     return task;

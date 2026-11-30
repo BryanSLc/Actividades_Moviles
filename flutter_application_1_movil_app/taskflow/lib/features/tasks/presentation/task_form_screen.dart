@@ -1,22 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-class TaskDraft {
-  const TaskDraft(this.title, this.description, this.priority, {this.dueDate});
-
-  final String title;
-  final String description;
-  final String priority;
-  final DateTime? dueDate;
-
-  String? get dueDateLabel {
-    final date = dueDate;
-    if (date == null) return null;
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    return '$day/$month/${date.year}';
-  }
-}
+import 'tasks_view_model.dart';
 
 class TaskFormScreen extends StatefulWidget {
   const TaskFormScreen({super.key});
@@ -39,6 +25,12 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     super.dispose();
   }
 
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return '$day/$month/${date.year}';
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -51,21 +43,29 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     setState(() => _dueDate = picked);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final draft = TaskDraft(
-      _title.text.trim(),
-      _description.text.trim(),
-      _priority,
-      dueDate: _dueDate,
-    );
-    context.pop(draft);
+
+    try {
+      await context.read<TasksViewModel>().createTask(
+        _title.text.trim(),
+        _description.text.trim(),
+        _priority,
+      );
+      if (!mounted) return;
+      context.pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo crear la tarea')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isSaving = context.watch<TasksViewModel>().isSaving;
     final dueDate = _dueDate;
-    final draftForLabel = TaskDraft('', '', _priority, dueDate: dueDate);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Nueva tarea')),
@@ -121,7 +121,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                     label: Text(
                       dueDate == null
                           ? 'Fecha límite (opcional)'
-                          : 'Fecha límite: ${draftForLabel.dueDateLabel}',
+                          : 'Fecha límite: ${_formatDate(dueDate)}',
                     ),
                   ),
                 ),
@@ -134,10 +134,13 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
               ],
             ),
             const SizedBox(height: 24),
-            FilledButton(onPressed: _submit, child: const Text('Guardar')),
+            FilledButton(
+              onPressed: isSaving ? null : _submit,
+              child: const Text('Guardar'),
+            ),
             const SizedBox(height: 8),
             OutlinedButton(
-              onPressed: () => context.pop(),
+              onPressed: isSaving ? null : () => context.pop(),
               child: const Text('Cancelar'),
             ),
           ],
