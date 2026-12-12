@@ -3,7 +3,7 @@
 ## 1. Proyecto
 - Repositorio: https://github.com/BryanSLc/Actividades_Moviles
   (el proyecto está en la carpeta flutter_application_1_movil_app/taskflow)
-- APK: [PEGA AQUÍ EL ENLACE DE DESCARGA, ver el paso 7]
+- APK: https://github.com/BryanSLc/Actividades_Moviles/releases/download/v1.0.0/app-release.apk
 - Problema que resuelve: un estudiante tiene actividades dispersas y
   necesita saber cuáles siguen pendientes. TaskFlow reúne sus tareas en una
   lista que se puede buscar y filtrar, y permite crear, editar y eliminar
